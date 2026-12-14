@@ -1,6 +1,6 @@
 {
   "name": "opencode-writer",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Writer tools untuk OpenCode: brief, riset, kerangka, cek klise/kekonkretan/fakta, dan profil suara penulis — anti AI slop, hemat token.",
   "type": "module",
   "license": "MIT",

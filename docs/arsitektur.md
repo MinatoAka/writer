@@ -79,9 +79,12 @@ dan bisa dijelaskan alasannya per temuan. Tidak ada model/scoring ML.
   runtime OpenCode). Tidak ada fetch jaringan, tidak ada NLP library —
   semua cek bisa jalan offline dan hasilnya bisa direproduksi dari
   teksnya saja.
-- **Terpisah dari builder.** Plugin ini sengaja repo sendiri: skema
-  tool-nya hanya terbawa saat sesi menulis. Yang dibagi dengan builder
-  hanya filosofinya (tool deterministik kecil, `{ok, ...}`, hemat token).
+- **Terpisah dari builder, dan default nonaktif.** Plugin ini sengaja
+  repo sendiri: skema tool-nya hanya terbawa saat sesi menulis.
+  `resolveOptions` hanya menganggap plugin aktif bila config menyatakan
+  `enabled === true` secara eksplisit; tanpa itu setup langsung
+  berhenti tanpa mendaftarkan tool. Yang dibagi dengan builder hanya
+  filosofinya (tool deterministik kecil, `{ok, ...}`, hemat token).
 
 ## Batasan yang disadari
 

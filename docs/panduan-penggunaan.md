@@ -153,6 +153,14 @@ saat sesi menulis supaya skema tool-nya tidak membebani sesi coding.
 }
 ```
 
+**Default plugin ini nonaktif.** Tanpa `"enabled": true` eksplisit,
+setup berhenti lebih awal dan tidak ada tool `writer_*` yang
+terdaftar — paketnya tetap terlihat di `opencode plugin list`, tapi
+sesi tidak dibebani skema-nya. Nyalakan global lewat contoh di atas,
+atau per proyek: taruh entri yang sama (dengan `enabled: true`) di
+`opencode.json` folder artikelmu, sementara proyek coding dibiarkan
+tanpa itu (atau tambahkan `"-writer"` untuk mematikan eksplisit).
+
 Atau pakai installer (folder plugins global terdeteksi otomatis, tanpa
 edit config):
 

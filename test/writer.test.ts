@@ -3,14 +3,14 @@ import assert from "node:assert/strict"
 import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
-import plugin from "../src/index.ts"
+import plugin, { resolveOptions } from "../src/index.ts"
 import { analyzeCliches, analyzeConcrete, analyzeFacts, splitSentences, textStats } from "../src/text.ts"
 
 function tempRoot(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), "writer-test-"))
 }
 
-async function loadPlugin(root: string, options: Record<string, unknown> = {}) {
+async function loadPlugin(root: string, options: Record<string, unknown> = { enabled: true }) {
   const defs = new Map<string, any>()
   let namespace: any
   const ctx: any = {
@@ -43,6 +43,14 @@ async function loadPlugin(root: string, options: Record<string, unknown> = {}) {
 }
 
 describe("wiring", () => {
+  test("default nonaktif: tanpa enabled:true tidak ada tool terdaftar", async () => {
+    assert.equal(resolveOptions({}).enabled, false)
+    assert.equal(resolveOptions(undefined).enabled, false)
+    assert.equal(resolveOptions({ enabled: true }).enabled, true)
+    const { defs } = await loadPlugin(tempRoot(), {})
+    assert.equal(defs.size, 0)
+  })
+
   test("tujuh tool terdaftar dengan nama writer_*", async () => {
     const { defs } = await loadPlugin(tempRoot())
     assert.deepEqual(

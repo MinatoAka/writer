@@ -17,7 +17,9 @@ export interface WriterOptions {
 }
 
 export function resolveOptions(raw: Record<string, unknown> | undefined): WriterOptions {
-  return { enabled: (raw ?? {}).enabled !== false }
+  // Default NONAKTIF: writer hanya menyala bila config menyatakan
+  // enabled:true secara eksplisit — sesi coding tidak dibebani skema-nya.
+  return { enabled: (raw ?? {}).enabled === true }
 }
 
 interface State {

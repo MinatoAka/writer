@@ -17,11 +17,16 @@ npm run typecheck # tsc --noEmit
 Hasil:
 
 ```text
-ℹ tests 12
+ℹ tests 13
 ℹ suites 4
-ℹ pass 12
+ℹ pass 13
 ℹ fail 0
 ```
+
+Catatan v0.1.1: plugin dibuat **nonaktif secara default** — test wiring
+menegaskan `resolveOptions({})` dan setup tanpa opsi tidak
+mendaftarkan tool apa pun; seluruh test lain mengaktifkan plugin
+secara eksplisit (`enabled: true`) pada helpernya.
 
 Typecheck (`tsc --noEmit`): bersih, tanpa error.
 

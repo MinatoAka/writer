@@ -40,7 +40,7 @@ writer/
 │   ├── index.ts               Registrasi plugin, 7 tool writer_*
 │   ├── text.ts                Analisis teks: klise, kekonkretan, fakta, statistik ritme
 │   └── store.ts               Penyimpanan .writer/brief|research|outline|voice.json
-├── test/writer.test.ts        12 test (pure logic + wiring + bank bahan asli)
+├── test/writer.test.ts        13 test (pure logic + wiring + bank bahan asli)
 ├── install.sh                 Installer curl | sh
 ├── package.json
 └── README.md                  File ini
@@ -53,10 +53,14 @@ curl -fsSL https://raw.githubusercontent.com/MinatoAka/writer/main/install.sh | 
 ```
 
 Installer men-clone ke `~/.config/opencode/plugins/writer` (otomatis
-ditemukan OpenCode, tanpa edit config dan tanpa `npm install`), lalu
-verifikasi dengan `opencode plugin list` → harus ada baris `writer`.
-Cara manual lewat config dan opsi plugin ada di
-[docs/panduan-penggunaan.md](docs/panduan-penggunaan.md).
+ditemukan OpenCode, tanpa `npm install`), lalu verifikasi dengan
+`opencode plugin list` → harus ada baris `writer`.
+
+**Default plugin ini nonaktif** — tool `writer_*` baru muncul bila kamu
+menyalakannya secara eksplisit per config/proyek dengan
+`"options": { "enabled": true }` (detail di
+[docs/panduan-penggunaan.md](docs/panduan-penggunaan.md)). Sesi coding
+dengan demikian tidak dibebani skema writer sama sekali.
 
 ## Dokumentasi
 

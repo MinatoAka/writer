@@ -1,5 +1,14 @@
 # Troubleshooting Writer
 
+## Plugin terdaftar tapi tool writer_* tidak muncul
+
+Itu perilaku default sejak v0.1.1: plugin **nonaktif secara default**
+dan hanya mendaftarkan tool bila config-nya menyatakan
+`"options": { "enabled": true }` — di config global atau di
+`opencode.json` proyek artikelmu. Paketnya tetap muncul di
+`opencode plugin list`, hanya tool-nya yang tidak terdaftar. Setelah
+menambah/mengubah opsi itu, lakukan `/reload` atau buka sesi baru.
+
 ## Plugin tidak muncul
 
 **Gejala:** `opencode plugin list` tidak menampilkan `writer`, atau tool
