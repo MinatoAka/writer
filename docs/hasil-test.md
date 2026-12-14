@@ -1,0 +1,48 @@
+# Hasil Test & Verifikasi
+
+Halaman ini mendokumentasikan bukti pengujian plugin writer. Semua angka
+adalah keluaran perintah yang benar-benar dijalankan di mesin
+pengembangan (Linux, Node 24), bukan perkiraan.
+
+## Test otomatis
+
+Perintah:
+
+```bash
+npm install
+npm test          # node --test test/writer.test.ts
+npm run typecheck # tsc --noEmit
+```
+
+Hasil:
+
+```text
+ℹ tests 12
+ℹ suites 4
+ℹ pass 12
+ℹ fail 0
+```
+
+Typecheck (`tsc --noEmit`): bersih, tanpa error.
+
+### Yang dicakup test (`test/writer.test.ts`)
+
+| Suite | Isi |
+|---|---|
+| `wiring` | Tujuh tool terdaftar sebagai `writer_brief`, `writer_research`, `writer_outline`, `writer_cliche_check`, `writer_concrete_check`, `writer_fact_check`, `writer_voice` |
+| `brief + research + outline` | Tesis pendek ditolak; brief/riset/outline tersimpan di `.writer/`; kutipan riset **tidak** ikut ke balasan tool; outline memberi warning `missing_points`/`missing_sources`; quote <10 karakter ditolak |
+| `cek klise + kekonkretan` | Teks slop klasik (era digital, tidak hanya… juga, penting untuk dicatat, mari kita bahas, hal ini menunjukkan) tertangkap dengan skor turun; teks spesifik bersih skor 100; klaim abstrak + superlatif tanpa bukti tertandai per baris, kalimat berangka Indonesia tidak ikut tertandai |
+| `fact_check + voice` | Sitasi `[S1]` dan angka/token yang cocok dengan kutipan → `supported`; klaim angka yatim → `unsupported` + isu; tanpa sumber → `ok:false` jujur; profil suara tersimpan dari contoh dan deviasi ritme draft panjang terdeteksi; statistik kalimat/paragraf dasar benar |
+
+Semua test offline (directori temp, mock `ctx` plugin V2) — tanpa
+jaringan, API key, atau model.
+
+### Bug yang ketahuan saat pengembangan
+
+Dua hal ketahuan test + typecheck dan diperbaiki sebelum commit pertama:
+
+1. Pola "tidak hanya… juga" terlalu sempit (menuntut kata "tetapi"),
+   sehingga varian umum "tidak hanya X, Y juga" lolos — pola diperlebar
+   ke kehadiran kata "juga" sesudahnya dalam kalimat yang sama.
+2. Inferensi tipe helper rata-rata profil suara menyisakan parameter
+   `any` implisit — dianotasi eksplisit (`TextStats`), typecheck bersih.
