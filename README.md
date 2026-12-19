@@ -8,6 +8,12 @@
 ![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Termux-lightgrey)
 [![Support via Saweria](https://img.shields.io/badge/Support-Saweria-orange)](https://saweria.co/AKaAturDompet)
 
+> **English summary:** Writing tools for OpenCode articles: thesis brief,
+> research bank (quotes stay on disk), outline builder, and deterministic
+> checks for clichés, concreteness, fact support, and author voice rhythm.
+> Disabled by default; when enabled, tools stay hidden until writing
+> intent is detected. Full documentation below is in Bahasa Indonesia.
+
 Plugin server OpenCode (V2) berisi tujuh tool untuk menulis artikel yang
 tidak terdengar seperti AI slop: kunci tesis, bank riset, kerangka dari
 bahan nyata, lalu cek klise, kekonkretan, fakta, dan ritme suara penulis.
