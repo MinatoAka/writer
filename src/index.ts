@@ -1,4 +1,7 @@
 import { Plugin } from "@opencode/plugin"
+import { extractLatestUserText } from "./context-text.ts"
+
+export { extractLatestUserText }
 import { loadJson, saveJson } from "./store.ts"
 import {
   analyzeCliches,
@@ -14,17 +17,35 @@ import {
 
 export interface WriterOptions {
   enabled: boolean
+  forceOn: boolean
 }
 
 export function resolveOptions(raw: Record<string, unknown> | undefined): WriterOptions {
   // Default NONAKTIF: writer hanya menyala bila config menyatakan
   // enabled:true secara eksplisit — sesi coding tidak dibebani skema-nya.
-  return { enabled: (raw ?? {}).enabled === true }
+  const o = raw ?? {}
+  return { enabled: o.enabled === true, forceOn: o.forceOn === true }
 }
+
+const WRITER_INTENT =
+  /\b(tulis|menuliskan|menulis|artikel(?:nya)?|naskah(?:nya)?|prosa|esai|essay|cerpen|blog|tulisan(?:nya)?|anti[-\s]?ai[-\s]?slop|draft\s+(artikel(?:nya)?|tulisan(?:nya)?|naskah(?:nya)?)|outline\s+(artikel(?:nya)?|tulisan(?:nya)?|naskah(?:nya)?)|brief\s+(artikel(?:nya)?|tulisan(?:nya)?))\b/i
+
+export function detectWriterIntent(text: string): boolean {
+  return WRITER_INTENT.test(text)
+}
+
+// collectText + extractLatestUserText ada di ./context-text.ts — salinan
+// kanonis identik antar-plugin (memory/reviewer/deployer/builder/writer),
+// di-hash oleh test agar tidak drift. Lihat docs/arsitektur.md.
 
 interface State {
   root: string
   options: WriterOptions
+  activeSessions: Map<string, boolean>
+  storage?: {
+    get?: (key: string) => Promise<unknown>
+    set?: (key: string, value: unknown) => Promise<unknown>
+  }
 }
 
 function jsonResult(output: Record<string, unknown>, metadata?: Record<string, unknown>) {
@@ -260,15 +281,103 @@ export default Plugin.define({
     const options = resolveOptions(ctx.options as Record<string, unknown> | undefined)
     const loc = ctx.location as any
     const root: string = loc?.project?.canonical ?? loc?.directory ?? process.cwd()
-    const state: State = { root: String(root), options }
+    const state: State = {
+      root: String(root),
+      options,
+      activeSessions: new Map(),
+      storage: (ctx as any).storage,
+    }
 
     if (!options.enabled) {
       console.log("[writer] nonaktif")
       return
     }
-    console.log(`[writer] aktif (root=${state.root})`)
+    console.log(
+      `[writer] aktif (root=${state.root}, forceOn=${options.forceOn}, tools tersembunyi sampai niat menulis terdeteksi)`,
+    )
 
     const tools = buildTools(state)
+
+    const setActive = async (sessionID: string, value: boolean) => {
+      state.activeSessions.set(sessionID, value)
+      try {
+        await state.storage?.set?.(`active:${sessionID}`, value)
+      } catch {}
+    }
+    const isActive = async (sessionID: string): Promise<boolean> => {
+      if (options.forceOn) return true
+      const local = state.activeSessions.get(sessionID)
+      if (local !== undefined) return local
+      try {
+        const stored = await state.storage?.get?.(`active:${sessionID}`)
+        if (stored === true) {
+          state.activeSessions.set(sessionID, true)
+          return true
+        }
+      } catch {}
+      return false
+    }
+
+    // Sembunyikan tool writer dari request model kecuali sesi ini sedang
+    // dalam mode menulis (niat terdeteksi, /writer-on, atau forceOn).
+    try {
+      if (typeof ctx.session?.hook === "function") {
+        await ctx.session.hook("context", async (event: any) => {
+          const sessionID = String(event.sessionID ?? "")
+          let active = await isActive(sessionID)
+          if (!active) {
+            const text = extractLatestUserText(event.messages)
+            if (text && detectWriterIntent(text)) {
+              active = true
+              await setActive(sessionID, true)
+            }
+          }
+          if (!active && event.tools && typeof event.tools === "object") {
+            for (const key of Object.keys(event.tools)) {
+              if (key.startsWith("writer_")) delete event.tools[key]
+            }
+          }
+        })
+      }
+    } catch (err) {
+      console.error("[writer] pendaftaran hook context dilewati:", err)
+    }
+
+    // Override manual di dalam sesi: /writer-on dan /writer-off.
+    try {
+      if (typeof ctx.command?.transform === "function") {
+        await ctx.command.transform((editor: any) => {
+          editor.add({
+            name: "writer-on",
+            description: "Aktifkan mode menulis untuk sesi ini (tool writer_* muncul pada request berikutnya)",
+            execute: async ({ sessionID, prompt, delivery }: any) => {
+              await setActive(String(sessionID), true)
+              await ctx.session.prompt({
+                ...prompt,
+                sessionID,
+                text: `Mode menulis aktif untuk sesi ini. Pakai tool writer_* (brief, research, outline, cek klise/kekonkretan/fakta, profil suara) untuk menulis tanpa AI slop.\n${prompt?.text ?? ""}`,
+                delivery,
+              })
+            },
+          })
+          editor.add({
+            name: "writer-off",
+            description: "Nonaktifkan mode menulis untuk sesi ini (tool writer_* disembunyikan lagi)",
+            execute: async ({ sessionID, prompt, delivery }: any) => {
+              await setActive(String(sessionID), false)
+              await ctx.session.prompt({
+                ...prompt,
+                sessionID,
+                text: `Mode menulis nonaktif untuk sesi ini. Jangan pakai tool writer_*.\n${prompt?.text ?? ""}`,
+                delivery,
+              })
+            },
+          })
+        })
+      }
+    } catch (err) {
+      console.error("[writer] pendaftaran command dilewati:", err)
+    }
 
     await ctx.tool.transform((editor) => {
       editor.namespace({

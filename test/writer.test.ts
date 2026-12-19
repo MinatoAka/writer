@@ -1,17 +1,30 @@
 import { describe, test } from "node:test"
 import assert from "node:assert/strict"
+import * as crypto from "node:crypto"
 import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
-import plugin, { resolveOptions } from "../src/index.ts"
+import plugin, { detectWriterIntent, extractLatestUserText, resolveOptions } from "../src/index.ts"
 import { analyzeCliches, analyzeConcrete, analyzeFacts, splitSentences, textStats } from "../src/text.ts"
 
 function tempRoot(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), "writer-test-"))
 }
 
+describe("integrasi context-text", () => {
+  test("salinan context-text.ts identik dengan kanonis antar-plugin", () => {
+    // Hash SHA-256 salinan kanonis di memory/reviewer/deployer/builder/writer.
+    // Ubah file ini hanya lewat kelima repo sekaligus + perbarui hash di sini.
+    const canonical = "7caa6d6b705b7b9541281f0e5465d6ac80c9c173d4096f0d3171957d97c62fbd"
+    const src = fs.readFileSync(new URL("../src/context-text.ts", import.meta.url), "utf8")
+    assert.equal(crypto.createHash("sha256").update(src).digest("hex"), canonical)
+  })
+})
+
 async function loadPlugin(root: string, options: Record<string, unknown> = { enabled: true }) {
   const defs = new Map<string, any>()
+  const hooks: Record<string, any> = {}
+  const commands = new Map<string, any>()
   let namespace: any
   const ctx: any = {
     options,
@@ -31,6 +44,23 @@ async function loadPlugin(root: string, options: Record<string, unknown> = { ena
       },
       hook: async () => ({ dispose: async () => {} }),
     },
+    session: {
+      hook: async (name: string, cb: any) => {
+        hooks[name] = cb
+        return { dispose: async () => {} }
+      },
+      prompt: async () => ({ dispose: async () => {} }),
+    },
+    command: {
+      transform: async (cb: any) => {
+        cb({
+          add: (cmd: any) => {
+            commands.set(cmd.name, cmd)
+          },
+        })
+        return { dispose: async () => {} }
+      },
+    },
   }
   await (plugin as any).setup(ctx)
   const call = async (name: string, input: any = {}) => {
@@ -39,7 +69,7 @@ async function loadPlugin(root: string, options: Record<string, unknown> = { ena
     const res = await def.execute(input, { signal: undefined })
     return typeof res.content === "string" ? JSON.parse(res.content) : res.output
   }
-  return { defs, call }
+  return { defs, call, hooks, commands }
 }
 
 describe("wiring", () => {
@@ -65,6 +95,54 @@ describe("wiring", () => {
         "writer_voice",
       ],
     )
+  })
+})
+
+describe("gating niat + perintah on/off", () => {
+  test("detectWriterIntent mengenali niat menulis, menolak konteks coding", () => {
+    assert.equal(detectWriterIntent("tolong tulis artikel soal bot trading"), true)
+    assert.equal(detectWriterIntent("buatkan outline artikelnya dulu"), true)
+    assert.equal(detectWriterIntent("tambahkan fitur login ke aplikasi"), false)
+    assert.equal(detectWriterIntent("jelaskan outline kode ini"), false)
+    assert.equal(
+      extractLatestUserText([{ role: "user", content: [{ type: "text", text: "tulis artikel" }] }]),
+      "tulis artikel",
+    )
+  })
+
+  test("context hook menyembunyikan writer_* sampai niat terdeteksi, lalu menempel per sesi", async () => {
+    const { hooks } = await loadPlugin(tempRoot())
+    assert.equal(typeof hooks.context, "function")
+    const mk = (sessionID: string, text: string) => ({
+      sessionID,
+      tools: { writer_brief: {}, bash: {} as Record<string, unknown> },
+      messages: [{ role: "user", content: [{ type: "text", text }] }],
+    })
+    const coding = mk("s1", "tambahkan fitur login baru")
+    await hooks.context(coding)
+    assert.equal(coding.tools.writer_brief, undefined)
+    assert.ok(coding.tools.bash)
+
+    const writing = mk("s1", "tolong tulis artikel soal bot trading")
+    await hooks.context(writing)
+    assert.ok(writing.tools.writer_brief)
+
+    const after = mk("s1", "tambahkan fitur login baru")
+    await hooks.context(after)
+    assert.ok(after.tools.writer_brief)
+  })
+
+  test("forceOn selalu menampilkan tool; perintah writer-on/off terdaftar", async () => {
+    const forced = await loadPlugin(tempRoot(), { enabled: true, forceOn: true })
+    const ev: any = {
+      sessionID: "s2",
+      tools: { writer_brief: {} },
+      messages: [{ role: "user", content: "tambahkan fitur login" }],
+    }
+    await forced.hooks.context(ev)
+    assert.ok(ev.tools.writer_brief)
+    assert.ok(forced.commands.has("writer-on"))
+    assert.ok(forced.commands.has("writer-off"))
   })
 })
 
