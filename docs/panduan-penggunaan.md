@@ -23,6 +23,24 @@ Bahan mentah (pengalaman langsung, kegagalan, biaya, tanggal, nama)
 adalah bagian yang tidak bisa digantikan tool mana pun. Tanpa itu,
 cek-cek di langkah 5 akan berteriak dengan benar.
 
+## Visibilitas tool (auto-hide per niat)
+
+Plugin ini **default nonaktif**: tanpa `"enabled": true` di config,
+tidak ada tool writer yang terdaftar sama sekali. Bila diaktifkan,
+tool tetap disembunyikan dari request model (hook `context` mencabut
+kunci `writer_*`) sampai salah satu pemicu berikut menyalakan sesi:
+
+- niat menulis terdeteksi dari pesan user terakhir (`detectWriterIntent`:
+  *tulis/menulis, artikel, naskah, prosa, esai, cerpen, blog, tulisan,
+  draft/outline/brief artikel, anti AI-slop*; kata generik seperti
+  "outline kode" tidak memicu),
+- slash command **`/writer-on`** (pasangannya `/writer-off`),
+- opsi config **`forceOn: true`** (selalu tampil).
+
+Status aktif menempel per sesi (memori proses + storage plugin),
+jadi sekali menyala sesi tetap menyala sampai `/writer-off`.
+`enabled: false` tetap menjadi master switch total.
+
 ## Tool
 
 ### `writer_brief`

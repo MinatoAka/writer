@@ -8,6 +8,7 @@ src/
   text.ts     Analisis teks murni: kalimat, statistik ritme, klise,
               kekonkretan, dukungan fakta
   store.ts    Baca/tulis JSON bank bahan di .writer/ (atomik via rename)
+  context-text.ts Helper teks pesan hook (salinan kanonis antar-plugin)
 test/
   writer.test.ts  Pure logic + wiring plugin (mock ctx) + bank bahan asli
 ```

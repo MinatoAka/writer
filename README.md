@@ -18,6 +18,14 @@ Pasangannya untuk kode ada di plugin **builder**
 (`github.com/MinatoAka/builder`) — plugin ini sengaja terpisah supaya
 tool-nya tidak ikut terbawa token saat sesi coding.
 
+Plugin ini **default nonaktif** (`enabled: false`) — sesi coding tidak
+dibebani skema-nya sama sekali. Bila diaktifkan, ketujuh tool tetap
+**disembunyikan dari request model** sampai niat menulis terdeteksi
+dari pesanmu (*tulis artikel, outline artikel, draft, …*), kamu
+memanggil **`/writer-on`**, atau `forceOn: true`; statusnya menempel
+per sesi, dan **`/writer-off`** mematikannya lagi — pola yang sama
+dengan reviewer/deployer.
+
 ## Fitur
 
 | Tool | Fungsi singkat |
@@ -39,8 +47,9 @@ writer/
 ├── src/
 │   ├── index.ts               Registrasi plugin, 7 tool writer_*
 │   ├── text.ts                Analisis teks: klise, kekonkretan, fakta, statistik ritme
-│   └── store.ts               Penyimpanan .writer/brief|research|outline|voice.json
-├── test/writer.test.ts        13 test (pure logic + wiring + bank bahan asli)
+│   ├── store.ts               Penyimpanan .writer/brief|research|outline|voice.json
+│   └── context-text.ts        Helper teks pesan hook (salinan kanonis antar-plugin)
+├── test/writer.test.ts        17 test (pure logic + wiring + bank bahan asli + gating context hook + context-text)
 ├── install.sh                 Installer curl | sh
 ├── package.json
 └── README.md                  File ini
