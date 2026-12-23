@@ -36,13 +36,13 @@ dengan reviewer/deployer.
 
 | Tool | Fungsi singkat |
 |---|---|
-| `writer_brief` | Simpan tesis yang bisa diperdebatkan, audiens, dan tujuan artikel ke `.writer/brief.json`. |
+| `writer_brief` | Simpan tesis yang bisa diperdebatkan, audiens, dan tujuan artikel ke `.writer/brief.json`; field Toulmin opsional (`grounds`/`warrant`/`backing`/`qualifier`/`rebuttal`) — elemen inti yang hilang dilaporkan sebagai warning dan diwariskan ke `writer_outline`. |
 | `writer_research` | Simpan sumber + kutipan ke `.writer/research.json`; yang kembali ke model hanya id/judul/url — kutipan tetap di disk. |
 | `writer_outline` | Simpan kerangka; bagian tanpa poin konkret atau tautan sumber dilaporkan sebagai warning. |
-| `writer_cliche_check` | Skor 0–100 + daftar klise khas AI ("di era digital", "tidak hanya… juga", transisi berlebih, em dash padat). |
+| `writer_cliche_check` | Skor 0–100 + daftar klise khas AI ("di era digital", "tidak hanya… juga", transisi berlebih, em dash padat) termasuk pola struktural WP:AISIGNS (atribusi kabur, klausa -ing, rule of three berulang); aturan kustom user bisa ditambah lewat `.writer/style.json`. |
 | `writer_concrete_check` | Menandai klaim abstrak tanpa angka/nama/tanggal/contoh/sitasi dan superlatif tanpa bukti. |
 | `writer_fact_check` | Klaim pada draft dicocokkan ke bank riset: didukung sitasi `[S#]` atau angka/kata kunci yang muncul di kutipan sumber. |
-| `writer_voice` | Simpan profil ritme dari contoh tulisan sendiri, lalu bandingkan draft terhadap profil itu. |
+| `writer_voice` | Simpan profil ritme dari contoh tulisan sendiri, lalu bandingkan draft terhadap profil itu — termasuk jarak Burrows Delta-lite (pola kata fungsi) bila total sampel ≥1.500 kata. |
 
 ## Struktur
 
@@ -55,7 +55,7 @@ writer/
 │   ├── text.ts                Analisis teks: klise, kekonkretan, fakta, statistik ritme
 │   ├── store.ts               Penyimpanan .writer/brief|research|outline|voice.json
 │   └── context-text.ts        Helper teks pesan hook (salinan kanonis antar-plugin)
-├── test/writer.test.ts        17 test (pure logic + wiring + bank bahan asli + gating context hook + context-text)
+├── test/writer.test.ts        21 test (pure logic + wiring + bank bahan asli + gating context hook + context-text)
 ├── install.sh                 Installer curl | sh
 ├── package.json
 └── README.md                  File ini

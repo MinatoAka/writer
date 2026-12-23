@@ -30,10 +30,11 @@ serta `tools.writer.*` di dalam Code Mode.
 
 | File | Isi | Ditulis oleh |
 |---|---|---|
-| `brief.json` | `{title, audience, thesis, goal}` | `writer_brief` |
+| `brief.json` | `{title, audience, thesis, goal, grounds, warrant, backing, qualifier, rebuttal}` (field Toulmin opsional; yang kosong = string kosong) | `writer_brief` |
 | `research.json` | daftar sumber `{id:S1…, title, url, quote, note}` | `writer_research` |
 | `outline.json` | daftar bagian `{heading, points, sourceIds}` | `writer_outline` |
-| `voice.json` | statistik profil suara (tanpa teks contoh) | `writer_voice` (mode samples) |
+| `voice.json` | statistik profil suara + fitur Delta opsional (tanpa teks contoh) | `writer_voice` (mode samples) |
+| `style.json` | aturan klise kustom user `{cliches:[{label, pattern}]}` | `writer_cliche_check` (baca saja) |
 
 Penulisan atomik: file ditulis ke `<nama>.tmp-<pid>` lalu `rename`.
 Folder `.writer/` dibuat saat penyimpanan pertama. Plugin tidak pernah
@@ -45,10 +46,15 @@ Semua cek bersifat deterministik dan berbasis pola — murah, offline,
 dan bisa dijelaskan alasannya per temuan. Tidak ada model/scoring ML.
 
 - **Klise** (`analyzeCliches`): daftar pola frasa dua bahasa (ID/EN)
-  per baris; kepadatan transisi terhadap panjang teks; kepadatan
+  per baris, termasuk pola struktural katalog WP:AISIGNS (atribusi
+  kabur, klausa -ing penekanan makna, paralelisme negatif); aturan
+  kustom dari `.writer/style.json` (dikompilasi `compileClicheRules`,
+  maks 100, yang rusak dilaporkan sebagai `ruleErrors`);
+  kepadatan transisi terhadap panjang teks; kepadatan
   em dash per 1000 kata (hanya teks ≥100 kata); pembuka tiga kata
-  pertama kalimat yang berulang ≥3 kali. Skor 100 − 5×isu (lantai 0),
-  isu dibatasi 20.
+  pertama kalimat yang berulang ≥3 kali; enumerasi "a, b, dan c"
+  yang berulang ≥3 kali (`rule_of_three`, satu isu agregat).
+  Skor 100 − 5×isu (lantai 0), isu dibatasi 20.
 - **Kekonkretan** (`analyzeConcrete`): kalimat ≥8 kata tanpa penanda
   (angka, nama diri selain kata pertama, sitasi `S#`/`[n]`, penanda
   contoh) ditandai. Superlatif tanpa angka/sitasi ditandai terpisah.
@@ -61,9 +67,14 @@ dan bisa dijelaskan alasannya per temuan. Tidak ada model/scoring ML.
   kutipan sumber dan ≥2 kata konten (≥5 huruf, non-stopword) cocok.
   Ini pemeriksaan dukungan tekstual, bukan verifikasi kebenaran —
   sumbernya sendiri tetap tanggung jawab penulis.
-- **Suara** (`textStats` + profil): rata-rata kata per kalimat/paragraf
-  dan kata khas (frekuensi, stopword dibuang). Deviasi dibandingkan
-  terhadap profil tersimpan dengan ambang 40%/60%.
+- **Suara** (`textStats` + profil + Delta): rata-rata kata per
+  kalimat/paragraf dan kata khas (frekuensi, stopword dibuang).
+  Deviasi dibandingkan terhadap profil tersimpan dengan ambang
+  40%/60%. Bila total sampel ≥1.500 kata, profil membawa fitur
+  Burrows Delta-lite (mean/sd frekuensi relatif kata fungsi ID+EN
+  per potongan 500 kata; `burrowsFeatures`/`burrowsDistance` di
+  `text.ts`) dan draft berjarak >2.0 dilaporkan `voice_distance`.
+  Di bawah 1.500 kata `deltaReady:false` — jarak tidak dikarang.
 
 ## Keputusan desain
 
@@ -92,6 +103,8 @@ dan bisa dijelaskan alasannya per temuan. Tidak ada model/scoring ML.
 - Heuristik klise/kekonkretan bisa salah tanda pada teks yang sah
   (mis. frasa umum yang memang disengaja, atau prosa puitis tanpa angka).
   Perlakukan hasil sebagai daftar periksa editor, bukan vonis.
+  Kepadatan em dash adalah sinyal yang melemah (WP:AISIGNS 2026:
+  model-model baru menekan em dash) — nilainya hanya bersama pola lain.
 - `writer_fact_check` membuktikan *dukungan tekstual* terhadap bank
   sumber, bukan kebenaran faktual sumber itu sendiri.
 - Profil suara hanya soal ritme panjang kalimat/paragraf dan kata

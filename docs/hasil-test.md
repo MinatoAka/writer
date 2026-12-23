@@ -51,3 +51,26 @@ Dua hal ketahuan test + typecheck dan diperbaiki sebelum commit pertama:
    ke kehadiran kata "juga" sesudahnya dalam kalimat yang sama.
 2. Inferensi tipe helper rata-rata profil suara menyisakan parameter
    `any` implisit — dianotasi eksplisit (`TextStats`), typecheck bersih.
+
+### Pembaruan v0.3.0 (2026-12-23)
+
+Adopsi dari riset referensi (Toulmin/Purdue OWL, katalog WP:AISIGNS,
+Burrows' Delta/`stylo`, pola rule textlint/Vale) — semua tetap
+deterministik dan offline:
+
+- **Brief Toulmin**: field opsional `grounds`/`warrant`/`backing`/
+  `qualifier`/`rebuttal`; yang inti hilang → `missing_*` di brief
+  dan diwariskan outline sebagai bagian `(brief)`.
+- **Klise AISIGNS**: pola struktural baru (atribusi kabur, klausa
+  -ing, paralelisme negatif "bukan sekadar… melainkan") + agregat
+  `rule_of_three`; aturan kustom user dari `.writer/style.json`
+  (maks 100, rusak → `ruleErrors`).
+- **Voice Delta-lite**: fitur kata-fungsi dibangun bila sampel
+  ≥1.500 kata (`deltaReady`), jarak >2.0 → deviasi
+  `voice_distance`; sampel pendek tetap profil ritme seperti lama.
+
+Suite: tests 21, pass 21, fail 0 (duration_ms 4289.18979);
+typecheck bersih. Yang sengaja tidak diadopsi: LanguageTool tidak
+mendukung Bahasa Indonesia, formula keterbacaan Indonesia belum
+tervalidasi, dan pengayaan sumber via jaringan (Crossref/Zotero)
+tetap di luar desain offline plugin ini.

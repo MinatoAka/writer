@@ -5,7 +5,7 @@ import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
 import plugin, { detectWriterIntent, extractLatestUserText, resolveOptions } from "../src/index.ts"
-import { analyzeCliches, analyzeConcrete, analyzeFacts, splitSentences, textStats } from "../src/text.ts"
+import { analyzeCliches, analyzeConcrete, analyzeFacts, burrowsDistance, burrowsFeatures, compileClicheRules, splitSentences, textStats } from "../src/text.ts"
 
 function tempRoot(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), "writer-test-"))
@@ -201,6 +201,38 @@ describe("brief + research + outline (bank bahan di .writer/)", () => {
     )
     assert.ok(fs.existsSync(path.join(root, ".writer/outline.json")))
   })
+
+  test("brief Toulmin: elemen hilang diperingatkan, tersimpan, dan diwariskan outline", async () => {
+    const root = tempRoot()
+    const { call } = await loadPlugin(root)
+    const thin = await call("writer_brief", {
+      thesis: "Bot trading di Termux lebih berguna untuk belajar daripada VPS murah",
+    })
+    assert.equal(thin.ok, true)
+    assert.deepEqual(
+      thin.warnings.map((w: any) => w.type),
+      ["missing_grounds", "missing_warrant", "missing_rebuttal"],
+    )
+    const outlined = await call("writer_outline", {
+      sections: [{ heading: "Pembuka", points: ["kejadian nyata"], sourceIds: ["S1"] }],
+    })
+    assert.deepEqual(
+      outlined.warnings.map((w: any) => `${w.section}:${w.type}`),
+      ["(brief):missing_grounds", "(brief):missing_warrant", "(brief):missing_rebuttal"],
+    )
+
+    const full = await call("writer_brief", {
+      thesis: "Bot trading di Termux lebih berguna untuk belajar daripada VPS murah",
+      grounds: "Bot saya berhenti 14 kali seminggu di VPS karena biaya dan jaringan",
+      warrant: "Belajar butuh iterasi murah dan cepat, bukan infrastruktur mahal",
+      rebuttal: "VPS tetap perlu untuk live trading 24 jam penuh",
+    })
+    assert.equal(full.ok, true)
+    assert.deepEqual(full.warnings, [])
+    const saved = JSON.parse(fs.readFileSync(path.join(root, ".writer/brief.json"), "utf8"))
+    assert.ok(saved.warrant.startsWith("Belajar butuh"))
+    assert.ok(saved.rebuttal.startsWith("VPS tetap"))
+  })
 })
 
 describe("cek klise + kekonkretan", () => {
@@ -224,6 +256,46 @@ describe("cek klise + kekonkretan", () => {
     const r = analyzeCliches("Pukul 23.40 bot saya mati karena file .env hilang. Saya menulis ulang config-nya dari ingatan.")
     assert.deepEqual(r.issues, [])
     assert.equal(r.score, 100)
+  })
+
+  test("analyzeCliches: pola AISIGNS (klausa -ing, atribusi kabur, rule of three agregat)", () => {
+    const text = [
+      "Hasilnya cukup baik, reflecting betapa pentingnya perubahan kecil itu.",
+      "Para ahli mengatakan bahwa teknologi ini akan mengubah segalanya.",
+      "Ia membawa beras, gula, dan kopi ke pasar pagi ini.",
+      "Di dapur ada pisau, talenan, dan wajan yang sudah bersih.",
+      "Anak itu menyanyi, menari, dan tertawa bersama temannya.",
+    ].join("\n")
+    const r = analyzeCliches(text)
+    assert.ok(r.issues.some((i) => i.type === "cliche" && i.phrase.includes("reflecting")), JSON.stringify(r.issues))
+    assert.ok(r.issues.some((i) => i.phrase.includes("para ahli")), JSON.stringify(r.issues))
+    assert.ok(r.issues.some((i) => i.type === "rule_of_three"), JSON.stringify(r.issues))
+    // Satu enumerasi tiga unsur yang sah tidak dilaporkan.
+    const single = analyzeCliches("Ia membawa beras, gula, dan kopi ke pasar pagi ini.")
+    assert.ok(!single.issues.some((i) => i.type === "rule_of_three"), JSON.stringify(single.issues))
+  })
+
+  test("aturan kustom style.json: berlaku di cek klise, yang rusak dilaporkan", async () => {
+    const compiled = compileClicheRules({
+      cliches: [
+        { label: "jebakan saya", pattern: "frasa\\s+telat" },
+        { label: "rusak", pattern: "(" },
+      ],
+    })
+    assert.equal(compiled.rules.length, 1)
+    assert.equal(compiled.errors.length, 1)
+    assert.match(compiled.errors[0], /rusak/)
+
+    const root = tempRoot()
+    fs.mkdirSync(path.join(root, ".writer"), { recursive: true })
+    fs.writeFileSync(
+      path.join(root, ".writer/style.json"),
+      JSON.stringify({ cliches: [{ label: "jebakan saya", pattern: "frasa telat" }] }),
+    )
+    const { call } = await loadPlugin(root)
+    const out = await call("writer_cliche_check", { text: "Ini frasa telat yang selalu muncul di tulisan saya." })
+    assert.equal(out.ok, true, JSON.stringify(out))
+    assert.ok(out.issues.some((i: any) => i.type === "custom_cliche" && i.phrase === "jebakan saya"), JSON.stringify(out.issues))
   })
 
   test("analyzeConcrete menandai klaim abstrak dan superlatif tanpa bukti", () => {
@@ -272,6 +344,37 @@ describe("fact_check + voice", () => {
     const out = await call("writer_fact_check", { text: "Sebanyak 42 persen hal terjadi karena sesuatu." })
     assert.equal(out.ok, false)
     assert.match(out.error, /belum ada sumber|writer_research/)
+  })
+
+  test("voice Burrows Delta-lite: gaya sama dekat, gaya lain jauh, sampel pendek tidak siap", async () => {
+    const variantsA = [
+      (i: number) => `Saya dan kawan saya yang lama tidak juga berhenti mencatat hal${i} di buku kecil saya setiap malam.`,
+      (i: number) => `Kadang saya terbangun dan yang saya pikirkan hanya hal${i} yang belum selesai juga di kepala saya.`,
+      (i: number) => `Saya tidak merasa lelah dan saya yang sudah mencatat hal${i} juga tidak ingin berhenti malam ini.`,
+    ]
+    const sampleA = Array.from({ length: 240 }, (_, i) => variantsA[i % 3](i)).join(" ")
+    const draftA = Array.from({ length: 80 }, (_, i) => variantsA[(i + 1) % 3](1000 + i)).join(" ")
+    const draftB = Array.from(
+      { length: 120 },
+      (_, i) => `Kami untuk kelompok kami oleh karena itu sebagai bagian dari rencana besar kami bersama mereka soal hal${i} ini.`,
+    ).join(" ")
+
+    const features = burrowsFeatures([sampleA])
+    assert.ok(features && features.length > 0, "sampel >=1500 kata harus menghasilkan fitur delta")
+    const same = burrowsDistance(features, draftA)
+    const diff = burrowsDistance(features, draftB)
+    assert.ok(same !== null && diff !== null)
+    assert.ok(same < 2, `gaya sama harus dekat, dapat ${same}`)
+    assert.ok(diff > 2, `gaya lain harus jauh melewati ambang tool 2.0, dapat ${diff}`)
+    assert.ok(diff > same * 2, `jarak beda gaya (${diff}) harus jauh di atas jarak gaya sama (${same})`)
+    // Sampel pendek: tidak ada fitur — jujur null, bukan angka karangan.
+    assert.equal(burrowsFeatures(["kata pendek saja di sini."]), null)
+
+    // Profil tool dari sampel pendek ditandai deltaReady:false (perilaku lama utuh).
+    const { call } = await loadPlugin(tempRoot())
+    const saved = await call("writer_voice", { samples: ["Saya menutup laptop pukul sebelas malam. Botnya jalan sendiri."] })
+    assert.equal(saved.ok, true, JSON.stringify(saved))
+    assert.equal(saved.profile.deltaReady, false)
   })
 
   test("voice: simpan profil dari contoh, lalu deviasi ritme terdeteksi", async () => {

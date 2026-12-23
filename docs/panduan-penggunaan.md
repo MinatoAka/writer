@@ -45,11 +45,15 @@ jadi sekali menyala sesi tetap menyala sampai `/writer-off`.
 
 ### `writer_brief`
 
-Input: `{thesis, title?, audience?, goal?}` → `{ok, brief}`
+Input: `{thesis, title?, audience?, goal?, grounds?, warrant?, backing?, qualifier?, rebuttal?}` → `{ok, brief, warnings}`
 
 `thesis` wajib dan minimal ~5 kata / 20 karakter — klaim yang bisa
 disetujui/ditolak seseorang, bukan topik ("tentang AI" bukan tesis).
-Tersimpan di `.writer/brief.json`.
+Tersimpan di `.writer/brief.json`. Field opsional mengikuti model
+Toulmin: `grounds` (bukti), `warrant` (jembatan alasan), `backing`,
+`qualifier`, `rebuttal` (bantahan terkuat). `grounds`/`warrant`/
+`rebuttal` yang kosong dilaporkan sebagai warning `missing_*` di
+balasan — dan diwariskan `writer_outline` sebagai bagian `(brief)`.
 
 ```json
 {"ok":true,"brief":{"title":"","audience":"pemula trading otomatis","thesis":"Bot trading di Termux lebih berguna untuk belajar daripada VPS murah","goal":"pembaca berani mulai dari HP"}}
@@ -82,7 +86,13 @@ Input: `{text}` → `{ok, score, issues:[{line, phrase, type}]}`
 Mendeteksi pola khas teks AI: "di era digital", "tidak hanya… juga",
 "penting untuk dicatat", "mari kita bahas", "in today's digital age",
 "delve into", transisi berlebih (furthermore/moreover/selanjutnya),
-kepadatan em dash, dan pembuka kalimat yang diulang ≥3 kali.
+kepadatan em dash, dan pembuka kalimat yang diulang ≥3 kali — plus
+pola struktural dari katalog WP:AISIGNS (atribusi kabur seperti
+"para ahli mengatakan", klausa -ing penekanan makna, dan daftar
+tiga unsur "a, b, dan c" yang berulang ≥3 kali dalam satu dokumen).
+Aturanmu sendiri bisa ditambah tanpa mengubah kode lewat
+`.writer/style.json` = `{"cliches":[{"label":"...","pattern":"<regex tanpa flag>"}]}`;
+aturan yang rusak dilaporkan di `ruleErrors`, bukan menggagalkan cek.
 Skor mulai 100, tiap isu -5. Ini heuristik daftar-tandai, bukan vonis
 editor — frasa yang sama bisa sah di konteks tertentu.
 
@@ -123,8 +133,12 @@ Dua mode dalam satu input `{samples?, text?}`:
   `.writer/voice.json` — teks contohnya tidak disimpan.
 - **Bandingkan**: kirim `text` (draft). Bila profil ada, plugin
   melaporkan deviasi ritme kalimat (>40%) dan paragraf (>60%) sebagai
-  `deviations`. Bila profil belum ada, balasannya `ok:false` +
-  penjelasan, bukan tebakan.
+  `deviations`. Bila total kata sampel ≥1.500, profil juga membawa
+  fitur Burrows Delta-lite (mean/sd frekuensi kata fungsi per
+  potongan 500 kata) dan draft yang jaraknya >2.0 dilaporkan sebagai
+  deviasi `voice_distance`; di bawah 1.500 kata fitur delta tidak
+  dibuat (`deltaReady:false`) — profil ritme tetap bekerja.
+  Bila profil belum ada, balasannya `ok:false` + penjelasan, bukan tebakan.
 
 ## Workflow yang disarankan
 

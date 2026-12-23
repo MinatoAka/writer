@@ -7,7 +7,11 @@ import {
   analyzeCliches,
   analyzeConcrete,
   analyzeFacts,
+  burrowsDistance,
+  burrowsFeatures,
+  compileClicheRules,
   textStats,
+  type DeltaFeature,
   type FactSource,
   type TextStats,
 } from "./text.ts"
@@ -61,6 +65,14 @@ interface ResearchSource extends FactSource {}
 function buildTools(state: State) {
   const { root } = state
 
+  // Toulmin (claim sudah ada sebagai thesis; grounds/warrant/rebuttal
+  // adalah tiga elemen yang paling sering hilang dari brief artikel).
+  const toulminWarnings = (b: { grounds: string; warrant: string; rebuttal: string }) => [
+    ...(b.grounds ? [] : [{ type: "missing_grounds", message: "brief belum punya grounds — bukti/data apa yang menopang tesis?" }]),
+    ...(b.warrant ? [] : [{ type: "missing_warrant", message: "brief belum punya warrant — alasan yang menjembatani bukti ke klaim" }]),
+    ...(b.rebuttal ? [] : [{ type: "missing_rebuttal", message: "brief belum memikirkan bantahan terkuat (rebuttal)" }]),
+  ]
+
   const brief = async (input: any) => {
     const thesis = str(input?.thesis)
     if (!thesis || thesis.split(/\s+/).filter(Boolean).length < 5 || thesis.length < 20) {
@@ -75,13 +87,19 @@ function buildTools(state: State) {
       audience: str(input?.audience),
       thesis,
       goal: str(input?.goal),
+      grounds: str(input?.grounds),
+      warrant: str(input?.warrant),
+      backing: str(input?.backing),
+      qualifier: str(input?.qualifier),
+      rebuttal: str(input?.rebuttal),
     }
+    const warnings = toulminWarnings(data)
     try {
       saveJson(root, "brief.json", data)
     } catch (err) {
-      return jsonResult({ ok: false, brief: data, error: `gagal menyimpan brief: ${(err as Error).message}` })
+      return jsonResult({ ok: false, brief: data, warnings, error: `gagal menyimpan brief: ${(err as Error).message}` })
     }
-    return jsonResult({ ok: true, brief: data })
+    return jsonResult({ ok: true, brief: data, warnings })
   }
 
   const research = async (input: any) => {
@@ -126,10 +144,20 @@ function buildTools(state: State) {
     if (sections.some((s: { heading: string }) => !s.heading)) {
       return jsonResult({ ok: false, outline: sections, warnings: [], error: "ada bagian tanpa heading" })
     }
-    const warnings = sections.flatMap((s: { heading: string; points: string[]; sourceIds: string[] }) => [
+    const savedBrief = loadJson<{ thesis?: unknown; grounds?: unknown; warrant?: unknown; rebuttal?: unknown }>(root, "brief.json")
+    const briefWarnings = savedBrief?.thesis
+      ? toulminWarnings({ grounds: str(savedBrief.grounds), warrant: str(savedBrief.warrant), rebuttal: str(savedBrief.rebuttal) }).map((w) => ({
+          section: "(brief)",
+          ...w,
+        }))
+      : []
+    const warnings = [
+      ...briefWarnings,
+      ...sections.flatMap((s: { heading: string; points: string[]; sourceIds: string[] }) => [
       ...(s.points.length === 0 ? [{ section: s.heading, type: "missing_points", message: "bagian ini belum punya poin konkret" }] : []),
       ...(s.sourceIds.length === 0 ? [{ section: s.heading, type: "missing_sources", message: "bagian ini belum menaut sumber [S#]" }] : []),
-    ])
+      ]),
+    ]
     try {
       saveJson(root, "outline.json", { sections })
     } catch (err) {
@@ -141,8 +169,14 @@ function buildTools(state: State) {
   const clicheCheck = async (input: any) => {
     const text = str(input?.text)
     if (!text) return jsonResult({ ok: false, score: 0, issues: [], error: "text kosong" })
-    const r = analyzeCliches(text)
-    return jsonResult({ ok: true, score: r.score, issues: r.issues })
+    const compiled = compileClicheRules(loadJson<unknown>(root, "style.json"))
+    const r = analyzeCliches(text, compiled.rules)
+    return jsonResult({
+      ok: true,
+      score: r.score,
+      issues: r.issues,
+      ...(compiled.errors.length ? { ruleErrors: compiled.errors } : {}),
+    })
   }
 
   const concreteCheck = async (input: any) => {
@@ -192,11 +226,14 @@ function buildTools(state: State) {
         Math.round((statsList.reduce((a: number, s: TextStats) => a + pick(s), 0) / statsList.length) * 10) / 10
       const freq = new Map<string, number>()
       for (const s of statsList) for (const w of s.topWords) freq.set(w, (freq.get(w) ?? 0) + 1)
+      const deltaFeatures = burrowsFeatures(samples)
       const profile = {
         samples: samples.length,
         avgSentenceWords: avg((s) => s.avgSentenceWords),
         avgParagraphWords: avg((s) => s.avgParagraphWords),
         topWords: [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([w]) => w),
+        deltaReady: deltaFeatures !== null,
+        ...(deltaFeatures ? { deltaFeatures } : {}),
       }
       try {
         saveJson(root, "voice.json", profile)
@@ -212,6 +249,8 @@ function buildTools(state: State) {
       avgSentenceWords: number
       avgParagraphWords: number
       topWords: string[]
+      deltaReady?: boolean
+      deltaFeatures?: DeltaFeature[]
     }>(root, "voice.json")
     if (!profile) {
       return jsonResult({
@@ -235,6 +274,15 @@ function buildTools(state: State) {
         type: "paragraph_rhythm",
         message: `rata-rata paragraf ${current.avgParagraphWords} kata vs profil ${profile.avgParagraphWords} kata (deviasi >60%)`,
       })
+    }
+    if (profile.deltaReady && Array.isArray(profile.deltaFeatures) && profile.deltaFeatures.length) {
+      const delta = burrowsDistance(profile.deltaFeatures, text)
+      if (delta !== null && delta > 2) {
+        deviations.push({
+          type: "voice_distance",
+          message: `jarak suara Burrows Delta-lite ${delta.toFixed(2)} terhadap profil (ambang 2.0) — pola kata fungsi draft jauh dari sampel`,
+        })
+      }
     }
     return jsonResult({ ok: true, profile, current, deviations })
   }
@@ -388,14 +436,19 @@ export default Plugin.define({
       editor.add({
         name: "brief",
         description:
-          "Save the article brief: one debatable thesis, audience, and goal. The anchor every later draft must serve.",
+          "Save the article brief: one debatable thesis (claim), audience, and goal — plus optional Toulmin elements (grounds, warrant, backing, qualifier, rebuttal). Missing grounds/warrant/rebuttal come back as warnings.",
         input: {
           type: "object",
           properties: {
-            thesis: { type: "string", description: "One claim someone could disagree with" },
+            thesis: { type: "string", description: "One claim someone could disagree with (Toulmin claim)" },
             title: { type: "string" },
             audience: { type: "string", description: "Who this is for, concretely" },
             goal: { type: "string", description: "What the reader should think/do after reading" },
+            grounds: { type: "string", description: "Evidence/data supporting the thesis" },
+            warrant: { type: "string", description: "The reasoning that bridges grounds to the claim" },
+            backing: { type: "string", description: "Support for the warrant (studies, principles, track record)" },
+            qualifier: { type: "string", description: "Hedge/scope limits of the claim (when it holds)" },
+            rebuttal: { type: "string", description: "Strongest likely counterargument and when it applies" },
           },
           required: ["thesis"],
           additionalProperties: false,
@@ -405,6 +458,7 @@ export default Plugin.define({
           properties: {
             ok: { type: "boolean" },
             brief: { type: "object", additionalProperties: true },
+            warnings: { type: "array", items: { type: "object", additionalProperties: true } },
             error: { type: "string" },
           },
           required: ["ok"],
@@ -493,7 +547,7 @@ export default Plugin.define({
       editor.add({
         name: "cliche_check",
         description:
-          "Scan draft text for AI-slop cliches and tells (generic openers, hedging transitions, em-dash density, repeated openers). Returns a 0-100 score plus issues.",
+          "Scan draft text for AI-slop cliches and tells (generic openers, hedging transitions, em-dash density, repeated openers, rule-of-three lists, vague attribution — patterns per Wikipedia WP:AISIGNS, plus any custom rules in .writer/style.json). Returns a 0-100 score plus issues.",
         input: {
           type: "object",
           properties: { text: { type: "string", description: "Draft text to scan" } },
@@ -506,6 +560,7 @@ export default Plugin.define({
             ok: { type: "boolean" },
             score: { type: "number" },
             issues: { type: "array", items: clicheIssueSchema },
+            ruleErrors: { type: "array", items: { type: "string" } },
             error: { type: "string" },
           },
           required: ["ok"],
@@ -581,7 +636,7 @@ export default Plugin.define({
       editor.add({
         name: "voice",
         description:
-          "Save an author voice profile from sample paragraphs, or compare a draft's rhythm (sentence/paragraph length) against the saved profile.",
+          "Save an author voice profile from sample paragraphs, or compare a draft against the saved profile: rhythm (sentence/paragraph length) plus, when samples total 1500+ words, a Burrows Delta-lite function-word distance.",
         input: {
           type: "object",
           properties: {

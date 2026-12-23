@@ -97,18 +97,82 @@ const CLICHES: { label: string; regex: RegExp }[] = [
   { label: "delve into", regex: /\bdelve into\b/i },
   { label: "tapestry of", regex: /\btapestry of\b/i },
   { label: "ever-evolving", regex: /\bever-evolving\b/i },
+  // Pola dari katalog komunitas Wikipedia "Signs of AI writing" (WP:AISIGNS):
+  // penekanan kepentingan generik, atribusi kabur, paralelisme negatif,
+  // dan klausa -ing yang meneguhkan makna di akhir kalimat.
+  { label: "bukan sekadar… melainkan", regex: /\bbukan sekadar\b[^.!?\n]*\bmelainkan\b/i },
+  { label: "lebih dari sekadar", regex: /\blebih dari sekadar\b/i },
+  { label: "tidak dapat dipungkiri", regex: /\btidak (dapat|bisa) dipungkiri\b/i },
+  { label: "atribusi kabur (para ahli mengatakan)", regex: /\bpara ahli (mengatakan|berpendapat|menyebutkan)\b/i },
+  { label: "menunjukkan/membuktikan betapa", regex: /\b(menunjukkan|membuktikan) betapa\b/i },
+  { label: "tonggak/momen penting", regex: /\b(tonggak|momen) penting\b/i },
+  { label: "klausa -ing penekanan makna (reflecting…)", regex: /,\s*(reflecting|showcasing|highlighting|underscoring|emphasizing|symbolizing|demonstrating|signaling)\b/i },
+  { label: "plays a pivotal/crucial role", regex: /\bplays? (a|an) (pivotal|crucial|vital|key) role\b/i },
+  { label: "stands as a testament", regex: /\bstands? as a testament\b/i },
+  { label: "in the realm of", regex: /\bin the realm of\b/i },
+  { label: "navigate the landscape", regex: /\bnavigat\w+ the landscape\b/i },
 ]
+
+// Aturan klise kustom dari .writer/style.json (pola gaya textlint/Vale:
+// aturan adalah data, bukan kode). Format: { "cliches": [{ "label",
+// "pattern" }] } — pattern adalah sumber regex (tanpa flag: selalu
+// case-insensitive). Aturan tidak valid dilaporkan, tidak dilempar.
+export interface ClicheRule {
+  label: string
+  regex: RegExp
+}
+
+export function compileClicheRules(raw: unknown): { rules: ClicheRule[]; errors: string[] } {
+  const rules: ClicheRule[] = []
+  const errors: string[] = []
+  const list = (raw as { cliches?: unknown } | undefined)?.cliches
+  if (list === undefined) return { rules, errors }
+  if (!Array.isArray(list)) {
+    errors.push("format style.json tidak dikenal — harapkan {\"cliches\":[{\"label\":...,\"pattern\":...}]}")
+    return { rules, errors }
+  }
+  list.slice(0, 100).forEach((item: any, idx: number) => {
+    const label = typeof item?.label === "string" && item.label.trim() ? item.label.trim().slice(0, 80) : `aturan ke-${idx + 1}`
+    const pattern = typeof item?.pattern === "string" ? item.pattern : ""
+    if (!pattern || pattern.length > 500) {
+      errors.push(`aturan "${label}": pattern kosong atau >500 karakter`)
+      return
+    }
+    try {
+      rules.push({ label, regex: new RegExp(pattern, "i") })
+    } catch (err) {
+      errors.push(`aturan "${label}": regex tidak valid — ${(err as Error).message}`)
+    }
+  })
+  if (list.length > 100) errors.push(`aturan ke-101+ diabaikan (maks 100 aturan kustom)`)
+  return { rules, errors }
+}
 
 const TRANSITIONS = /\b(furthermore|moreover|additionally|selanjutnya|selain itu)\b/gi
 
-export function analyzeCliches(text: string): { score: number; issues: ClicheIssue[] } {
+export function analyzeCliches(text: string, extraRules: ClicheRule[] = []): { score: number; issues: ClicheIssue[] } {
   const issues: ClicheIssue[] = []
   const lines = text.split("\n")
   lines.forEach((line, idx) => {
     for (const c of CLICHES) {
       if (c.regex.test(line)) issues.push({ line: idx + 1, phrase: c.label, type: "cliche" })
     }
+    for (const c of extraRules) {
+      if (c.regex.test(line)) issues.push({ line: idx + 1, phrase: c.label, type: "custom_cliche" })
+    }
   })
+
+  // Rule of three (WP:AISIGNS): satu enumerasi tiga unsur itu sah;
+  // yang dicurigai adalah kebiasaannya — jadi hanya dilaporkan bila
+  // pola "a, b, dan c" muncul berulang dalam satu dokumen.
+  const triads = [...text.matchAll(/[\p{L}][\p{L}-]*,\s*[\p{L}][\p{L}-]*,\s*(dan|serta|and)\s+[\p{L}][\p{L}-]*/giu)]
+  if (triads.length >= 3) {
+    issues.push({
+      line: text.slice(0, triads[0].index).split("\n").length,
+      phrase: `daftar tiga unsur "a, b, dan c" ×${triads.length} (rule of three)`,
+      type: "rule_of_three",
+    })
+  }
 
   const words = Math.max(1, text.split(/\s+/).filter(Boolean).length)
   const transitionHits = [...text.matchAll(TRANSITIONS)]
@@ -238,4 +302,74 @@ export function analyzeFacts(
     }
   }
   return { claims, issues }
+}
+
+// --- jarak suara Burrows' Delta (lite) --------------------------------------
+// Metode klasik stilometri (Burrows 2002; paket `stylo`): profil penulis
+// adalah frekuensi relatif kata fungsi terbanyak; jarak teks baru adalah
+// rata-rata |z-score| per kata fungsi terhadap mean/sd profil. Lite di
+// sini: fitur dibatasi daftar kata fungsi tetap (ID+EN), profil dibangun
+// dari potongan 500 kata, dan hanya "siap" bila sampel total ≥1.500 kata
+// (ambang reliabilitas kasar Burrows) — di bawah itu kembalikan null
+// secara jujur daripada jarak yang tidak bermakna.
+
+export const FUNCTION_WORDS = [
+  "yang", "dan", "di", "ke", "dari", "untuk", "dengan", "adalah", "ini", "itu", "tidak", "pada", "juga", "akan", "sudah", "lebih", "bukan", "karena", "oleh", "sebagai", "dalam", "saya", "kita", "kami", "mereka", "dia", "anda",
+  "the", "of", "and", "to", "a", "in", "is", "was", "were", "for", "on", "with", "as", "by", "that", "this", "it", "are",
+]
+
+export interface DeltaFeature {
+  word: string
+  mean: number
+  sd: number
+}
+
+const FUNCTION_WORD_SET = new Set(FUNCTION_WORDS)
+const DELTA_MIN_WORDS = 1500
+const DELTA_CHUNK_WORDS = 500
+
+function tokenizeWords(text: string): string[] {
+  return text.toLowerCase().match(/[\p{L}]+/gu) ?? []
+}
+
+function functionWordFreqs(words: string[]): Map<string, number> {
+  const freq = new Map<string, number>()
+  if (!words.length) return freq
+  for (const w of words) {
+    if (FUNCTION_WORD_SET.has(w)) freq.set(w, (freq.get(w) ?? 0) + 1)
+  }
+  for (const [w, c] of freq) freq.set(w, c / words.length)
+  return freq
+}
+
+export function burrowsFeatures(samples: string[]): DeltaFeature[] | null {
+  const tokens = samples.flatMap(tokenizeWords)
+  if (tokens.length < DELTA_MIN_WORDS) return null
+  const vectors: Array<Map<string, number>> = []
+  for (let i = 0; i + DELTA_CHUNK_WORDS <= tokens.length; i += DELTA_CHUNK_WORDS) {
+    vectors.push(functionWordFreqs(tokens.slice(i, i + DELTA_CHUNK_WORDS)))
+  }
+  if (vectors.length < 3) return null
+  const features: DeltaFeature[] = []
+  for (const w of FUNCTION_WORD_SET) {
+    const values = vectors.map((v) => v.get(w) ?? 0)
+    const mean = values.reduce((a, b) => a + b, 0) / values.length
+    const sd = Math.sqrt(values.reduce((a, b) => a + (b - mean) ** 2, 0) / values.length)
+    if (sd > 0) features.push({ word: w, mean, sd })
+  }
+  return features.length ? features : null
+}
+
+export function burrowsDistance(features: DeltaFeature[], text: string): number | null {
+  if (!features.length) return null
+  const words = tokenizeWords(text)
+  if (!words.length) return null
+  const freq = functionWordFreqs(words)
+  let sum = 0
+  let counted = 0
+  for (const f of features) {
+    sum += Math.abs((freq.get(f.word) ?? 0) - f.mean) / f.sd
+    counted++
+  }
+  return counted ? sum / counted : null
 }
