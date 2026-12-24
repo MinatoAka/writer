@@ -70,7 +70,16 @@ deterministik dan offline:
   `voice_distance`; sampel pendek tetap profil ritme seperti lama.
 
 Suite: tests 21, pass 21, fail 0 (duration_ms 4289.18979);
-typecheck bersih. Yang sengaja tidak diadopsi: LanguageTool tidak
+typecheck bersih.
+
+Kalibrasi lanjutan ambang Delta (2026-12-25, tanpa perubahan kode):
+profil dibangun dari separuh pertama `builder/docs/panduan-penggunaan.md`
+(±6.053 kata), jarak diukur ke: separuh kedua dokumen yang sama
+0.83, README Indonesia lain penulis sama 1.14, README Inggris 2.12.
+Ambang `voice_distance` 2.0 di kode terkonfirmasi pas: teks penulis
+yang sama jauh di bawahnya, beda bahasa persis melewatinya tipis.
+
+Yang sengaja tidak diadopsi: LanguageTool tidak
 mendukung Bahasa Indonesia, formula keterbacaan Indonesia belum
 tervalidasi, dan pengayaan sumber via jaringan (Crossref/Zotero)
 tetap di luar desain offline plugin ini.
