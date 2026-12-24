@@ -32,7 +32,7 @@ export function resolveOptions(raw: Record<string, unknown> | undefined): Writer
 }
 
 const WRITER_INTENT =
-  /\b(tulis|menuliskan|menulis|artikel(?:nya)?|naskah(?:nya)?|prosa|esai|essay|cerpen|blog|tulisan(?:nya)?|anti[-\s]?ai[-\s]?slop|draft\s+(artikel(?:nya)?|tulisan(?:nya)?|naskah(?:nya)?)|outline\s+(artikel(?:nya)?|tulisan(?:nya)?|naskah(?:nya)?)|brief\s+(artikel(?:nya)?|tulisan(?:nya)?))\b/i
+  /\b(tulis|menuliskan|menulis|artikel(?:nya)?|naskah(?:nya)?|prosa|esai|essay|cerpen|blog|paragraf|tulisan(?:nya)?|slop|anti[-\s]?ai[-\s]?slop|draft\s+(artikel(?:nya)?|tulisan(?:nya)?|naskah(?:nya)?|ini|saya|ku|mu|this|my|it)|draft\s+saya|outline\s+(artikel(?:nya)?|tulisan(?:nya)?|naskah(?:nya)?)|brief\s+(artikel(?:nya)?|tulisan(?:nya)?))\b|\b(cek|check|periksa|inspect|perbaiki|revisi|edit|review|fix)\b[^.?\n]{0,30}\b(tulisan|artikel|naskah|paragraf|bab|writing|paragraph|chapter)\b|\b(write|draft|compose)\b[^.?\n]{0,40}\b(article|essay|blog|post|story|paragraph|chapter|text)\b|\b(cek|check|periksa|fix|perbaiki|edit|review)\s+(this|my|the|ini|saya)\s+draft\b/i
 
 export function detectWriterIntent(text: string): boolean {
   return WRITER_INTENT.test(text)

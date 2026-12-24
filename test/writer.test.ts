@@ -104,6 +104,14 @@ describe("gating niat + perintah on/off", () => {
     assert.equal(detectWriterIntent("buatkan outline artikelnya dulu"), true)
     assert.equal(detectWriterIntent("tambahkan fitur login ke aplikasi"), false)
     assert.equal(detectWriterIntent("jelaskan outline kode ini"), false)
+    assert.equal(detectWriterIntent("perbaiki draft ini"), true)
+    assert.equal(detectWriterIntent("cek draft saya"), true)
+    assert.equal(detectWriterIntent("revisi paragraf kedua"), true)
+    assert.equal(detectWriterIntent("edit file kode ini"), false)
+    assert.equal(detectWriterIntent("perbaiki bug di draft PR ini"), false)
+    assert.equal(detectWriterIntent("fix this draft"), true)
+    assert.equal(detectWriterIntent("write a blog post about terminals"), true)
+    assert.equal(detectWriterIntent("check my paragraph"), true)
     assert.equal(
       extractLatestUserText([{ role: "user", content: [{ type: "text", text: "tulis artikel" }] }]),
       "tulis artikel",

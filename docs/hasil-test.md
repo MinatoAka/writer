@@ -83,3 +83,15 @@ Yang sengaja tidak diadopsi: LanguageTool tidak
 mendukung Bahasa Indonesia, formula keterbacaan Indonesia belum
 tervalidasi, dan pengayaan sumber via jaringan (Crossref/Zotero)
 tetap di luar desain offline plugin ini.
+
+### v0.3.1 — fleksibilitas intent dua bahasa (2026-12-25)
+
+- `WRITER_INTENT` diperluas: kata kerja cek/periksa/perbaiki/
+  revisi/edit/review (+ check/fix/inspect) diikuti
+  tulisan/artikel/naskah/paragraf/bab/writing/paragraph/chapter;
+  `draft ini/saya/this/my/it` (draft PR sengaja tidak terpicu);
+  `write/draft/compose … article/essay/blog/post/story/…`;
+  nomina `paragraf` dan `slop` mandiri. Negatif terunci:
+  “edit file kode ini” dan “perbaiki bug di draft PR ini” bersih.
+- Suite: tests 21, pass 21, fail 0 (duration_ms 8085.137341);
+  typecheck bersih.
