@@ -109,5 +109,5 @@ tetap di luar desain offline plugin ini.
   yang pertama niche, yang kedua perlu resolusi locator aksesibel
   baru dan kurang ramah pengguna umum.
 
-Suite: tests 23, pass 23, fail 0 (angka menunggu konfirmasi CI;
-duration_ms dari log CI menyusul di baris ini).
+Suite: tests 23, suites 6, pass 23, fail 0 (duration_ms 685.83141
+dari log CI run 52216376242); typecheck bersih (CI).
