@@ -81,7 +81,7 @@ Tersimpan di `.writer/outline.json`.
 
 ### `writer_cliche_check`
 
-Input: `{text}` → `{ok, score, issues:[{line, phrase, type}]}`
+Input: `{text, baseline?}` → `{ok, score, issues:[{line, phrase, type}], baselineSuppressed?, baselineIssues?}`
 
 Mendeteksi pola khas teks AI: "di era digital", "tidak hanya… juga",
 "penting untuk dicatat", "mari kita bahas", "in today's digital age",
@@ -93,6 +93,13 @@ tiga unsur "a, b, dan c" yang berulang ≥3 kali dalam satu dokumen).
 Aturanmu sendiri bisa ditambah tanpa mengubah kode lewat
 `.writer/style.json` = `{"cliches":[{"label":"...","pattern":"<regex tanpa flag>"}]}`;
 aturan yang rusak dilaporkan di `ruleErrors`, bukan menggagalkan cek.
+
+Parameter `baseline` (teks asal revisi) membuat cek hanya melaporkan
+sinyal **baru**: isu yang type+frasanya sudah ada di baseline
+ditekan (count-aware, tidak peduli nomor baris berubah), sisanya
+dilaporkan dan skor dihitung dari yang tersisa. Jumlah yang
+ditekan tampil sebagai `baselineSuppressed` (dari total isu
+baseline di `baselineIssues`).
 Skor mulai 100, tiap isu -5. Ini heuristik daftar-tandai, bukan vonis
 editor — frasa yang sama bisa sah di konteks tertentu.
 

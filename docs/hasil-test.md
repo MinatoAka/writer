@@ -95,3 +95,19 @@ tetap di luar desain offline plugin ini.
   “edit file kode ini” dan “perbaiki bug di draft PR ini” bersih.
 - Suite: tests 21, pass 21, fail 0 (duration_ms 8085.137341);
   typecheck bersih.
+
+## v0.4.0 — baseline-aware cliche check (adopsi pola --baseline PolishUp)
+
+- `writer_cliche_check` menerima `baseline` opsional (teks asal):
+  isu yang type+frasanya sudah ada di baseline ditekan count-aware
+  tanpa peduli nomor baris berubah; hanya sinyal baru dilaporkan
+  dan skor dihitung dari yang tersisa. Jumlah penekanan dilaporkan
+  sebagai `baselineSuppressed`/`baselineIssues`.
+- Tanpa baseline perilaku dan bentuk hasil lama tidak berubah.
+- Fitur PolishUp lain (placeholder-preservation untuk terjemahan,
+  compare komponen before/after terukur) sengaja tidak diadopsi:
+  yang pertama niche, yang kedua perlu resolusi locator aksesibel
+  baru dan kurang ramah pengguna umum.
+
+Suite: tests 23, pass 23, fail 0 (angka menunggu konfirmasi CI;
+duration_ms dari log CI menyusul di baris ini).

@@ -283,6 +283,34 @@ describe("cek klise + kekonkretan", () => {
     assert.ok(!single.issues.some((i) => i.type === "rule_of_three"), JSON.stringify(single.issues))
   })
 
+  test("analyzeCliches baseline: sinyal lama ditekan (count-aware, abaikan baris), sinyal baru dilaporkan", () => {
+    const baseline = "Di era digital yang serba cepat, semua berubah.\nParagraf kedua yang bersih tanpa pola apa pun."
+    const revised = [
+      "Pembuka baru yang bersih tanpa pola.",
+      "Di era digital yang serba cepat, semua berubah.",
+      "Di era digital yang serba cepat, muncul lagi frasa yang sama.",
+    ].join("\n")
+    const r = analyzeCliches(revised, [], baseline)
+    // Baseline menekan 1 kemunculan "di era digital" meski beda nomor baris;
+    // kemunculan kedua (baru) tetap dilaporkan dan skor hanya menghitung sisa.
+    assert.equal(r.baselineIssues, 1, JSON.stringify(r))
+    assert.equal(r.suppressed, 1, JSON.stringify(r))
+    assert.equal(r.issues.filter((i) => i.phrase.includes("era digital")).length, 1, JSON.stringify(r.issues))
+    assert.equal(r.score, 95)
+    // Tanpa baseline bentuk lama tetap: suppressed tidak ada.
+    const plain = analyzeCliches(revised)
+    assert.equal(plain.suppressed, undefined)
+    assert.equal(plain.issues.filter((i) => i.phrase.includes("era digital")).length, 2)
+  })
+
+  test("analyzeCliches baseline identik: semua ditekan, skor 100", () => {
+    const r = analyzeCliches(SLOP, [], SLOP)
+    assert.equal(r.issues.length, 0, JSON.stringify(r))
+    assert.equal(r.score, 100)
+    assert.equal(r.suppressed, r.baselineIssues)
+    assert.ok((r.suppressed ?? 0) >= 1)
+  })
+
   test("aturan kustom style.json: berlaku di cek klise, yang rusak dilaporkan", async () => {
     const compiled = compileClicheRules({
       cliches: [

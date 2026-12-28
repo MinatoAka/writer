@@ -169,12 +169,17 @@ function buildTools(state: State) {
   const clicheCheck = async (input: any) => {
     const text = str(input?.text)
     if (!text) return jsonResult({ ok: false, score: 0, issues: [], error: "text kosong" })
+    const baseline = str(input?.baseline)
+    if (baseline.length > 200000) {
+      return jsonResult({ ok: false, score: 0, issues: [], error: "baseline terlalu panjang (maks 200000 char)" })
+    }
     const compiled = compileClicheRules(loadJson<unknown>(root, "style.json"))
-    const r = analyzeCliches(text, compiled.rules)
+    const r = analyzeCliches(text, compiled.rules, baseline || undefined)
     return jsonResult({
       ok: true,
       score: r.score,
       issues: r.issues,
+      ...(baseline ? { baselineSuppressed: r.suppressed ?? 0, baselineIssues: r.baselineIssues ?? 0 } : {}),
       ...(compiled.errors.length ? { ruleErrors: compiled.errors } : {}),
     })
   }
@@ -547,10 +552,13 @@ export default Plugin.define({
       editor.add({
         name: "cliche_check",
         description:
-          "Scan draft text for AI-slop cliches and tells (generic openers, hedging transitions, em-dash density, repeated openers, rule-of-three lists, vague attribution — patterns per Wikipedia WP:AISIGNS, plus any custom rules in .writer/style.json). Returns a 0-100 score plus issues.",
+          "Scan draft text for AI-slop cliches and tells (generic openers, hedging transitions, em-dash density, repeated openers, rule-of-three lists, vague attribution — patterns per Wikipedia WP:AISIGNS, plus any custom rules in .writer/style.json). Returns a 0-100 score plus issues. With baseline (the original text), only NEW issues vs baseline are reported and score reflects kept issues.",
         input: {
           type: "object",
-          properties: { text: { type: "string", description: "Draft text to scan" } },
+          properties: {
+            text: { type: "string", description: "Draft text to scan" },
+            baseline: { type: "string", description: "Optional original text: identical signals (type+phrase, line-insensitive, count-aware) are suppressed and counted in baselineSuppressed" },
+          },
           required: ["text"],
           additionalProperties: false,
         },
@@ -560,6 +568,8 @@ export default Plugin.define({
             ok: { type: "boolean" },
             score: { type: "number" },
             issues: { type: "array", items: clicheIssueSchema },
+            baselineSuppressed: { type: "number" },
+            baselineIssues: { type: "number" },
             ruleErrors: { type: "array", items: { type: "string" } },
             error: { type: "string" },
           },

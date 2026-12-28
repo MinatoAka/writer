@@ -150,7 +150,7 @@ export function compileClicheRules(raw: unknown): { rules: ClicheRule[]; errors:
 
 const TRANSITIONS = /\b(furthermore|moreover|additionally|selanjutnya|selain itu)\b/gi
 
-export function analyzeCliches(text: string, extraRules: ClicheRule[] = []): { score: number; issues: ClicheIssue[] } {
+function collectClicheIssues(text: string, extraRules: ClicheRule[] = []): ClicheIssue[] {
   const issues: ClicheIssue[] = []
   const lines = text.split("\n")
   lines.forEach((line, idx) => {
@@ -201,7 +201,46 @@ export function analyzeCliches(text: string, extraRules: ClicheRule[] = []): { s
   }
 
   issues.sort((a, b) => a.line - b.line)
-  return { score: Math.max(0, 100 - issues.length * 5), issues: issues.slice(0, 20) }
+  return issues
+}
+
+/**
+ * Analisis klise dengan baseline opsional (pola text check --baseline
+ * PolishUp): bila baseline diberikan, isu yang sinyalnya (type+phrase,
+ * tanpa nomor baris) sudah ada di baseline ditekan — hanya sinyal baru
+ * terhadap teks asal yang dilaporkan, dan skor dihitung dari yang
+ * tersisa. Pencocokan count-aware: baseline dengan satu kemunculan
+ * menekan satu kemunculan di teks.
+ */
+export function analyzeCliches(
+  text: string,
+  extraRules: ClicheRule[] = [],
+  baselineText?: string,
+): { score: number; issues: ClicheIssue[]; suppressed?: number; baselineIssues?: number } {
+  const all = collectClicheIssues(text, extraRules)
+  let pool = all
+  if (baselineText !== undefined) {
+    const base = collectClicheIssues(baselineText, extraRules)
+    const remaining = new Map<string, number>()
+    for (const b of base) {
+      const k = `${b.type}|${b.phrase}`
+      remaining.set(k, (remaining.get(k) ?? 0) + 1)
+    }
+    pool = []
+    for (const issue of all) {
+      const k = `${issue.type}|${issue.phrase}`
+      const left = remaining.get(k) ?? 0
+      if (left > 0) remaining.set(k, left - 1)
+      else pool.push(issue)
+    }
+    return {
+      score: Math.max(0, 100 - pool.length * 5),
+      issues: pool.slice(0, 20),
+      suppressed: all.length - pool.length,
+      baselineIssues: base.length,
+    }
+  }
+  return { score: Math.max(0, 100 - pool.length * 5), issues: pool.slice(0, 20) }
 }
 
 // --- cek kekonkretan --------------------------------------------------------
