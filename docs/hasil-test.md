@@ -17,10 +17,11 @@ npm run typecheck # tsc --noEmit
 Hasil:
 
 ```text
-ℹ tests 13
-ℹ suites 4
-ℹ pass 13
+ℹ tests 24
+ℹ suites 6
+ℹ pass 24
 ℹ fail 0
+ℹ duration_ms 11902.596506
 ```
 
 Catatan v0.1.1: plugin dibuat **nonaktif secara default** — test wiring
@@ -111,3 +112,16 @@ tetap di luar desain offline plugin ini.
 
 Suite: tests 23, suites 6, pass 23, fail 0 (duration_ms 685.83141
 dari log CI run 52216376242); typecheck bersih (CI).
+
+## v0.4.1 — generate docs/tools.md dari skema terdaftar
+
+- `scripts/generate-docs.mjs` (pola builder/otf/deployer/reviewer/
+  memory): memuat plugin dengan ctx mock harness test
+  (`enabled: true`, karena writer default nonaktif), merender 7
+  tool ke `docs/tools.md` (hasil generate dikomit).
+- `npm run docs:gen` meregenerasi; `npm run docs:check` gagal bila
+  drift. CI menjalankan `docs:check` sebelum suite, dan tes penjaga
+  baru menjalankan mode `--check` yang sama di suite.
+- Test baru (1): `docs/tools.md tidak drift dari skema terdaftar`.
+- Suite: tests 24, suites 6, pass 24, fail 0 (duration_ms
+11902.596506 lokal, log suite penuh); typecheck bersih.

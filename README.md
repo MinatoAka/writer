@@ -55,7 +55,8 @@ writer/
 │   ├── text.ts                Analisis teks: klise, kekonkretan, fakta, statistik ritme
 │   ├── store.ts               Penyimpanan .writer/brief|research|outline|voice.json
 │   └── context-text.ts        Helper teks pesan hook (salinan kanonis antar-plugin)
-├── test/writer.test.ts        23 test (pure logic + wiring + bank bahan asli + gating context hook + context-text)
+├── test/writer.test.ts        24 test (pure logic + wiring + bank bahan asli + gating context hook + context-text + docs drift guard)
+├── docs/tools.md              Referensi tool terdaftar (generate dari skema; npm run docs:gen)
 ├── install.sh                 Installer curl | sh
 ├── package.json
 └── README.md                  File ini

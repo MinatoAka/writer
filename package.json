@@ -1,6 +1,6 @@
 {
   "name": "opencode-writer",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Writer tools untuk OpenCode: brief, riset, kerangka, cek klise/kekonkretan/fakta, dan profil suara penulis \u2014 anti AI slop, hemat token.",
   "type": "module",
   "license": "MIT",
@@ -15,7 +15,9 @@
   ],
   "scripts": {
     "test": "node --test test/writer.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "docs:gen": "node scripts/generate-docs.mjs",
+    "docs:check": "node scripts/generate-docs.mjs --check"
   },
   "dependencies": {
     "@opencode/plugin": "2.6.4"
